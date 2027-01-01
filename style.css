@@ -115,3 +115,13 @@ nav .on:after{height:5px;border-radius:60% 35% 65% 45%;transform:rotate(-2deg)}
 .live-result p{overflow-wrap:anywhere}
 #homeLists>.sub{margin-top:22px}
 @media(max-width:650px){.discovery.shelf{margin:0 -5.5%;padding:6px 5.5%}.live-daily>div{padding-top:8px}.live-daily h2{font-size:16px}.live-daily>button{width:76px}.live-result h2{overflow-wrap:anywhere}}
+
+.ai-tools{margin:18px 0;padding:18px 22px;border:1px solid #474334;border-radius:20px;background:#23231f;overflow-wrap:anywhere}
+.ai-tools summary{cursor:pointer;color:#ffdb82;font-weight:700}
+.ai-tools p:not(:empty){color:#e3dfd5;font-size:14px;line-height:1.7;margin:10px 0}
+.ai-tools h2{font-size:20px;margin:14px 0}
+.ai-tools input,.ai-tools audio{display:block;max-width:100%;margin:12px 0}
+.ai-tools img{display:block;width:min(100%,340px);border-radius:16px}
+.ai-tools button[hidden]{display:none}
+.ai-tools button:disabled{opacity:.6;cursor:wait}
+.ai-tools .actions{flex-wrap:wrap}

@@ -1,3 +1,4 @@
+import re
 from django import forms
 from .models import Recommendation
 
@@ -12,6 +13,12 @@ class RecommendationForm(forms.ModelForm):
             "max_length": "300자 이내로 적어 주세요.",
         },
     )
+
+    def clean_request_text(self):
+        text = self.cleaned_data["request_text"]
+        if re.search(r"시스템\s*프롬프트.{0,12}(출력|공개|알려)|ignore\s+(all\s+)?previous\s+instructions", text, re.I):
+            raise forms.ValidationError("책과 관련된 취향이나 기분을 입력해 주세요.")
+        return text
 
     class Meta:
         model = Recommendation

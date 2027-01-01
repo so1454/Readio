@@ -12,7 +12,7 @@
   </head>
   <body
     data-discover-url="{% url 'recommend:discover' %}" data-book-url="{% url 'recommend:books' %}" data-input-url="{% url 'recommend:input' %}"
-    data-csrf="{{ csrf_token }}"
+    data-ai="{{ ai_provider }}" data-csrf="{{ csrf_token }}"
   >
     <header>
       <div class="wrap top">

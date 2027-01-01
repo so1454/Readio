@@ -1,3 +1,4 @@
+from .ai import provider
 import json
 import re
 
@@ -24,7 +25,7 @@ def home(request):
         row = Shelf.objects.filter(user=request.user).first() or Shelf()
         reader = dict(name=request.user.username, samples=row.samples,
                       books=row.books, revision=row.revision)
-    return render(request, "index.html", {"reader": reader})
+    return render(request, "index.html", {"reader": reader, "ai_provider": provider()})
 
 
 @require_http_methods(["GET", "POST"])

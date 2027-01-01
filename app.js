@@ -331,6 +331,107 @@ function refreshHearts(){
   })
 }
 
+const aiProvider = {openai:'OpenAI',gemini:'Gemini'}[document.body.dataset.ai]
+
+async function aiRequest(action, body, btn, status) {
+  btn.disabled = true
+  status.textContent = '처리 중이에요…'
+  try {
+    const response = await fetch('/ai/'+action+'/', {
+      method:'POST', headers:{'X-CSRFToken':document.body.dataset.csrf}, body
+    })
+    const data = await response.json()
+    if (!response.ok) {
+      status.textContent = data.error || '잠시 후 다시 시도해 주세요.'
+      return
+    }
+    status.textContent = ''
+    return data
+  } catch {
+    status.textContent = '연결을 확인해 주세요. 기본 추천은 계속 사용할 수 있어요.'
+  } finally {
+    btn.disabled = false
+  }
+}
+
+function analysisPanel() {
+  const box = document.createElement('details')
+  box.className = 'ai-tools'
+  box.innerHTML = '<summary>책 표지로 알아보기 · AI</summary>'+
+    '<p>개인정보가 없는 표지만 선택해 주세요. 분석 버튼을 누르면 '+aiProvider+'에 이미지가 전송되며 비용이 발생할 수 있어요.</p>'+
+    '<input type="file" accept="image/jpeg,image/png,image/webp" aria-label="책 표지 이미지">'+
+    '<button class="btn dim">표지 분석</button><p role="status"></p>'
+  const btn = box.querySelector('button'), status = box.querySelector('[role=status]')
+  btn.onclick = async () => {
+    const file = box.querySelector('input').files[0]
+    if (!file || file.size > 3145728) {
+      status.textContent = '3MB 이하 JPEG, PNG, WebP 파일을 선택해 주세요.'
+      return
+    }
+    const body = new FormData()
+    body.append('cover',file)
+    const data = await aiRequest('analyze',body,btn,status)
+    if (data) status.textContent = data.analysis
+  }
+  main.querySelector('.hero')?.after(box)
+}
+
+function aiPanel(panel) {
+  const choices = new Map(recommendations.slice(0,5).map(({id})=>{
+    const book = books[id] || collection[id-books.length]
+    return [books[id] ? 'sample-'+id : identity(book), {book,id}]
+  }))
+  const body = new URLSearchParams({text:query})
+  choices.forEach((_,key)=>body.append('id',key))
+  const box = document.createElement('section')
+  box.className = 'ai-tools'
+  box.innerHTML = '<button class="btn">AI로 한 권 고르기</button>'+
+    '<p>'+aiProvider+'에 이번 요청과 상위 후보 정보를 보냅니다. AI 기능은 누를 때마다 비용이 발생할 수 있어요.</p>'+
+    '<p role="status"></p><div class="ai-output"></div>'
+  panel.before(box)
+  const btn = box.querySelector('button'), status = box.querySelector('[role=status]')
+  btn.onclick = async () => {
+    const data = await aiRequest('pick',body,btn,status)
+    if (!data || !box.isConnected) return
+    const choice = choices.get(data.id)
+    if (!choice) return
+    btn.hidden = true
+    const output = box.querySelector('.ai-output')
+    output.innerHTML = '<h2></h2><p></p><div class="actions">'+
+      '<button class="btn dim">책 정보</button><button class="btn dim">AI 음성 듣기</button>'+
+      '<button class="btn dim">AI 표지 만들기</button></div>'
+    output.querySelector('h2').textContent = 'AI 추천 · '+choice.book.title
+    output.querySelector('p').textContent = data.reason
+    const [detail,voice,coverBtn] = output.querySelectorAll('button')
+    detail.dataset.act = books[choice.id] ? 'open' : 'discover-detail'
+    detail.dataset.id = books[choice.id] ? choice.id : choice.id-books.length
+    for (const [control,action] of [[voice,'speech'],[coverBtn,'cover']]) {
+      const note = document.createElement('p')
+      note.setAttribute('role','status')
+      output.append(note)
+      control.onclick = async () => {
+        const media = await aiRequest(action,new URLSearchParams({token:data.token}),control,note)
+        if (!media || !box.isConnected) return
+        control.hidden = true
+        if (media.audio) {
+          const player = document.createElement('audio')
+          player.controls = true
+          player.src = 'data:audio/wav;base64,'+media.audio
+          player.onplay = ()=>audio.pause()
+          output.append(player)
+          player.play().catch(()=>{note.textContent='재생 버튼을 눌러 주세요.'})
+        } else {
+          const img = new Image()
+          img.alt = 'AI 생성 표지 시안'
+          img.src = 'data:image/jpeg;base64,'+media.image
+          note.textContent = 'AI로 만든 표지 시안이에요.'
+          output.append(img)
+        }
+      }
+    }
+  }
+}
+
 function view(to){
 page=to
 $('.avatar span').textContent=Array.from(nameText)[0]
@@ -340,6 +441,7 @@ if(page==='home')main.innerHTML=`<h1 class="greet">${esc(nameText)}님, <span>�
 if(page==='recommend'){let b=books[result];main.innerHTML=`<h1>맞춤 추천</h1><div class="hero section">${ask()}<aside class="daily">${today()}</aside></div>${query&&!b?discoveryResult(collection[result-books.length]):query?`<div class="result">${cover(result)}<div><em>‘${esc(query)}’ 추천 결과 · ${b.mood}</em><h2>${b.title}</h2>${b.author} · ${b.genre}<p>${b.text}</p><div class="actions"><button class="btn" data-act="listen" data-id="${result}">${icon('audio')} 추천 듣기</button><button class="btn dim" data-act="more">다른 책 추천</button><button class="btn dim" data-act="save" data-id="${result}">${saved.includes(result)?'서재에서 빼기':'서재에 담기'}</button></div></div></div>`:''}${moodSection()}`}
 if(page==='browse'){main.innerHTML=browsePanel();filter()}
 if(page==='library')main.innerHTML=libraryPanel()
+if(aiProvider)analysisPanel()
 window.scrollTo(0,0)
 }
 let submitting = false
@@ -456,6 +558,7 @@ function recommend(s, more=false, ranking) {
     const moreButton = panel.querySelector('[data-act="more"]')
     if(recommendations.length < 2) moreButton.remove()
   }
+  if (pick && aiProvider) aiPanel(panel)
   panel.scrollIntoView({block:'nearest'})
 }
 
@@ -475,7 +578,7 @@ let el=e.target.closest('[data-act]');if(!el){if(e.target===modal)modal.close();
 let {act,id}=el.dataset,i=Number(id)
 if(nav.some(n=>n[0]===act)){query=selected='';view(act);return}
 switch(act){
-case 'help':form('추천 방식','<p class="story">외부 AI를 호출하지 않고 현재 불러온 책장에서 기분·장르·작가·제목을 비교해요. “소설 말고 에세이”처럼 빼고 싶은 장르도 적어 보세요. 로그인하면 서재의 작가·장르·기분과 최근 요청 10개를 참고해요. 담아 둔 책은 같은 조건에서 뒤로 보내요. 추천 기준이 없으면 다른 책을 안내해요. 카카오 검색어로 묶은 테마는 실제 분류와 다를 수 있어요. 녹음된 추천은 홈 하단 여섯 권에서 들을 수 있어요.</p>');break
+case 'help':form('추천 방식','<p class="story">기본 추천은 외부 AI를 호출하지 않고 현재 불러온 책장에서 기분·장르·작가·제목을 비교해요. “소설 말고 에세이”처럼 빼고 싶은 장르도 적어 보세요. 로그인하면 서재의 작가·장르·기분과 최근 요청 10개를 참고해요. 담아 둔 책은 같은 조건에서 뒤로 보내요. 추천 기준이 없으면 다른 책을 안내해요. 카카오 검색어로 묶은 테마는 실제 분류와 다를 수 있어요. 녹음된 추천은 홈 하단 여섯 권에서 들을 수 있어요.</p>');break
 case 'profile':if(reader){location.href='/account/';break}form('닉네임 설정',`${document.body.dataset.inputUrl?.startsWith('/')?'<a class="btn" href="/account/">로그인 · 회원가입</a>':''}<form id="name"><input class="query" required maxlength="10" aria-label="닉네임" value="${esc(nameText)}"><p class="sub">닉네임과 서재는 이 브라우저에 저장됩니다.</p><button class="btn">저장하기</button></form>`);break
 case 'book-detail':remoteDetail(catalogue[i]);break
 case 'shelf-detail':remoteDetail(remoteShelf[i]);break
