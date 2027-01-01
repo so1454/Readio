@@ -358,6 +358,7 @@ async function requestBook(value) {
   const send = $('#ask [type=submit]')
   send.disabled = true
   try {
+    await initialDiscovery
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {'Accept':'application/json','X-CSRFToken':document.body.dataset.csrf},
@@ -372,7 +373,6 @@ async function requestBook(value) {
     }
     if (!response.ok) throw new Error('request failed')
     const data = await response.json()
-    await initialDiscovery
     if (field.isConnected) recommend(data.request_text,false,data.ranking)
   } catch {
     if (field.isConnected) toast('저장에 실패했어요. 서버 연결을 확인해 주세요.')
