@@ -61,7 +61,20 @@ function cover(i){return `<img src="assets/${i}.svg" alt="${books[i].title} 시�
 const moods=[['위로','마음이 지친 날','#ffb8c4','M10 34C0 31 3 17 12 17C12 4 31 4 32 17C44 15 48 33 36 34Z'],['몰입','다른 세계로','#f1cc75','M22 2L29 13 43 15 34 26 36 39 22 33 9 39 11 26 2 15 16 13Z'],['설렘','두근거리고 싶을 때','#ffa279',paths.heart],['성장','한 걸음 더','#b6dc9d','M22 10C34 -5 51 18 34 22C49 38 26 48 22 34C7 49 -3 26 10 22C-5 9 14 -3 22 10'],['사색','생각이 많은 밤','#92caff','M19 3A19 19 0 1 0 41 26Q20 30 19 3']]
 function face(i){return `<svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><path fill="${moods[i][2]}" transform="${i===2?'scale(1.83)':''}" d="${moods[i][3]}"/><path d="M${i===4?12:18} 21v4m7-4v4" stroke="#30291c" stroke-width="3" stroke-linecap="round"/></svg>`}
 let page='home',daily=0,current=-1,selected='',query='',result=0,timer
-let saved=JSON.parse(localStorage.getItem('readioShelf')||'[]'),nameText=localStorage.getItem('readioName')||'소현'
+const reader=JSON.parse(document.querySelector('#state').content.querySelector('script')?.textContent || 'null')
+async function persist(samples,imports){
+  if(!reader){
+    localStorage.setItem('readioShelf',JSON.stringify(samples))
+    localStorage.setItem('readioImports',JSON.stringify(imports))
+    return
+  }
+  const response=await fetch('/shelf/',{method:'POST',
+    headers:{'Content-Type':'application/json','X-CSRFToken':document.body.dataset.csrf},
+    body:JSON.stringify({samples,books:imports,revision:reader.revision})})
+  if(!response.ok) throw Error('shelf')
+  reader.revision=(await response.json()).revision
+}
+let saved=reader?.samples ?? JSON.parse(localStorage.getItem('readioShelf')||'[]'),nameText=reader?.name || localStorage.getItem('readioName')||'소현'
 // Hand-drawn navigation marks scoped to the four tabs.
 function navSketch(key){
   const drawings={
@@ -93,7 +106,7 @@ function audioShelf(){return `<section class="section"><div class="row"><h2>추�
 
 // External searches only run after explicit submission.
 const searchEndpoint = document.body.dataset.bookUrl
-let catalogue = [], remoteShelf = JSON.parse(localStorage.getItem('readioImports') || '[]')
+let catalogue = [], remoteShelf = reader?.books ?? JSON.parse(localStorage.getItem('readioImports') || '[]')
 let searchRun = 0, searchPage = 1
 const identity = b => b.isbn?.trim().split(/\s+/).pop() || b.url || b.title
 function browsePanel() {
@@ -154,11 +167,11 @@ function remoteDetail(b){
     read.textContent='듣기 중지'
     synth.speak(line)
   }
-  $('#remoteSave').onclick=()=>{
+  $('#remoteSave').onclick=async()=>{
     const next = remoteShelf.filter(v=>identity(v)!==identity(b))
     if(!savedAlready) next.unshift(b)
-    try { localStorage.setItem('readioImports',JSON.stringify(next)) }
-    catch { $('#remoteSave').textContent='저장 공간을 확인해 주세요';return }
+    try { await persist(saved,next) }
+    catch { $('#remoteSave').textContent='새로고침 후 다시 시도해 주세요';return }
     remoteShelf=next
     refreshHearts()
     modal.close()
@@ -299,12 +312,12 @@ function discoveryResult(b){
     <p>${esc(b.contents)}</p><div class="actions"><button class="btn" data-act="discover-detail" data-id="${i}">책 소개 · 서재</button>
     <button class="btn dim" data-act="more">다른 책 추천</button></div></div></div>`
 }
-function saveDiscovery(i){
+async function saveDiscovery(i){
   const b=collection[i], key=identity(b)
   const next=remoteShelf.filter(o=>identity(o)!==key)
   const add=next.length===remoteShelf.length
   if(add)next.unshift(b)
-  try{localStorage.setItem('readioImports',JSON.stringify(next))}catch{toast('저장 공간을 확인해 주세요.');return}
+  try{await persist(saved,next)}catch{toast('새로고침 후 다시 시도해 주세요.');return}
   remoteShelf=next
   refreshHearts()
   toast(add?'나의 서재에 담았어요':'서재에서 뺐어요')
@@ -321,6 +334,7 @@ function refreshHearts(){
 function view(to){
 page=to
 $('.avatar span').textContent=Array.from(nameText)[0]
+$('.avatar').setAttribute('aria-label',reader?'내 계정 및 최근 추천':'로그인 및 닉네임 설정')
 $('nav').innerHTML=nav.map(([p,k,t])=>`<button class="${p===page?'on':''}" data-act="${p}">${navSketch(k)}${t}</button>`).join('')
 if(page==='home')main.innerHTML=`<h1 class="greet">${esc(nameText)}님, <span>오늘은 <em>어떤 책</em>을 만나볼까요?</span></h1><div class="hero">${ask()}<aside class="daily">${today()}</aside></div>${moodSection()}<div id="homeLists">${homeLists()}</div>${audioShelf()}`
 if(page==='recommend'){let b=books[result];main.innerHTML=`<h1>맞춤 추천</h1><div class="hero section">${ask()}<aside class="daily">${today()}</aside></div>${query&&!b?discoveryResult(collection[result-books.length]):query?`<div class="result">${cover(result)}<div><em>‘${esc(query)}’ 추천 결과 · ${b.mood}</em><h2>${b.title}</h2>${b.author} · ${b.genre}<p>${b.text}</p><div class="actions"><button class="btn" data-act="listen" data-id="${result}">${icon('audio')} 추천 듣기</button><button class="btn dim" data-act="more">다른 책 추천</button><button class="btn dim" data-act="save" data-id="${result}">${saved.includes(result)?'서재에서 빼기':'서재에 담기'}</button></div></div></div>`:''}${moodSection()}`}
@@ -453,13 +467,13 @@ modal.showModal();sync();if(play)start()}
 function start(){audio.play().catch(()=>{if(modal.open)$('.story').textContent='음성 파일을 열 수 없어요. '+books[current].text})}
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').className='show';timer=setTimeout(()=>$('#toast').className='',1700)}
 function form(title,html){modal.innerHTML=`<div class="form"><div class="row"><h2>${title}</h2>${button('close','close','닫기')}</div>${html}</div>`;modal.showModal()}
-document.addEventListener('click',e=>{
+document.addEventListener('click',async e=>{
 let el=e.target.closest('[data-act]');if(!el){if(e.target===modal)modal.close();return}
 let {act,id}=el.dataset,i=Number(id)
 if(nav.some(n=>n[0]===act)){query=selected='';view(act);return}
 switch(act){
 case 'help':form('추천 방식','<p class="story">외부 AI를 호출하지 않고 현재 불러온 책장에서 기분·장르·작가·제목을 비교해요. “소설 말고 에세이”처럼 빼고 싶은 장르도 적어 보세요. 추천 기준이 없으면 다른 책을 안내해요. 카카오 검색어로 묶은 테마는 실제 분류와 다를 수 있어요. 녹음된 추천은 홈 하단 여섯 권에서 들을 수 있어요.</p>');break
-case 'profile':form('닉네임 설정',`<form id="name"><input class="query" required maxlength="10" aria-label="닉네임" value="${esc(nameText)}"><p class="sub">닉네임과 서재는 이 브라우저에 저장됩니다.</p><button class="btn">저장하기</button></form>`);break
+case 'profile':if(reader){location.href='/account/';break}form('닉네임 설정',`${document.body.dataset.inputUrl?.startsWith('/')?'<a class="btn" href="/account/">로그인 · 회원가입</a>':''}<form id="name"><input class="query" required maxlength="10" aria-label="닉네임" value="${esc(nameText)}"><p class="sub">닉네임과 서재는 이 브라우저에 저장됩니다.</p><button class="btn">저장하기</button></form>`);break
 case 'book-detail':remoteDetail(catalogue[i]);break
 case 'shelf-detail':remoteDetail(remoteShelf[i]);break
 case 'prev-books':findBooks(searchPage-1);break
@@ -481,7 +495,7 @@ case 'stop':audio.pause();audio.currentTime=0;mini.innerHTML='';current=-1;break
 case 'toggle':audio.paused?start():audio.pause();break
 case 'skip':audio.currentTime=Math.max(0,Math.min(audio.duration||0,audio.currentTime+i));break
 case 'speed':let rates=[1,1.25,1.5,0.8];audio.playbackRate=rates[(rates.indexOf(audio.playbackRate)+1)%rates.length];el.textContent=audio.playbackRate+'×';break
-case 'save':let add=!saved.includes(i);saved=add?[i,...saved]:saved.filter(v=>v!==i);localStorage.setItem('readioShelf',JSON.stringify(saved));all('[data-act="save"][data-id="'+i+'"]').forEach(x=>{let label=add?'서재에서 빼기':'서재에 담기';if(x.classList.contains('btn'))x.textContent=label;else{x.classList.toggle('saved',add);x.title=label;x.setAttribute('aria-label',label)}});if(page==='library')view(page);if(!modal.open)toast(add?'나의 서재에 담았어요':'서재에서 뺐어요');break
+case 'save':let add=!saved.includes(i);const nextSamples=add?[i,...saved]:saved.filter(v=>v!==i);try{await persist(nextSamples,remoteShelf)}catch{toast('새로고침 후 다시 시도해 주세요.');break}saved=nextSamples;all('[data-act="save"][data-id="'+i+'"]').forEach(x=>{let label=add?'서재에서 빼기':'서재에 담기';if(x.classList.contains('btn'))x.textContent=label;else{x.classList.toggle('saved',add);x.title=label;x.setAttribute('aria-label',label)}});if(page==='library')view(page);if(!modal.open)toast(add?'나의 서재에 담았어요':'서재에서 뺐어요');break
 }})
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id==='ask')requestBook($('#prompt').value);if(e.target.id==='name'){nameText=$('#name input').value.trim()||'소현';localStorage.setItem('readioName',nameText);modal.close();if(page==='recommend'&&query)recommend(query);else view(page)}})
 document.addEventListener('input',e=>{if(e.target.id==='prompt')e.target.setCustomValidity('');if(e.target.id==='search')resetSearch();if(e.target.matches('.timeline')&&audio.duration)audio.currentTime=audio.duration*e.target.value/1000})

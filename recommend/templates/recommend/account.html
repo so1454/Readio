@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 계정 · 리디오</title><link rel="stylesheet" href="/style.css">
+<link rel="icon" href="/assets/favicon.svg">
+<style>
+.account{max-width:460px;margin:6vh auto;padding:24px;overflow-wrap:anywhere}
+.account a{color:#ffdb82;text-decoration:none}
+.account p,.account li,.account article{margin:16px 0;line-height:1.55}
+.account input{display:block;width:100%;background:#282722;border:1px solid #57554d;border-radius:14px;padding:14px;color:white;font:inherit;margin-top:6px}
+.account h1,.account h2{margin:28px 0;font-size:26px}
+.account .errorlist{color:#ffab91}.account article{border-bottom:1px solid #45433a;padding-bottom:14px}
+.account small{color:#ffd779}
+</style></head><body><main class="account">
+<a href="/">← 리디오 홈</a>
+{% if reader %}
+<h1>{{ reader.username }}님의 기록</h1>
+<form method="post">{% csrf_token %}<button class="btn dim" name="action" value="logout">로그아웃</button></form>
+<h2>최근 추천</h2>
+{% for item in history %}<article><small>{{ item.created_at|date:"m월 d일 H:i" }}</small>
+<p>{{ item.request_text }}</p>{% if item.content %}<strong>{{ item.content }}</strong><br><small>적합도 {{ item.score }}점 · {{ item.reason }}</small>{% endif %}</article>
+{% empty %}<p>첫 추천을 받아 보세요.</p>{% endfor %}
+{% else %}
+<h1>{% if signup %}회원가입{% else %}로그인{% endif %}</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button class="btn">{% if signup %}가입하고 시작하기{% else %}로그인{% endif %}</button></form>
+<p>{% if signup %}<a href="/account/">로그인하기</a>{% else %}<a href="?signup">회원가입하기</a>{% endif %}</p>
+<p class="sub">비회원 서재는 이 브라우저에 따로 보관돼요.</p>
+{% endif %}</main></body></html>
