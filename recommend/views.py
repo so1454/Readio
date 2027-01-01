@@ -1,4 +1,5 @@
 import json
+import re
 
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
@@ -11,6 +12,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods
+from .preferences import preferences
 from .forms import RecommendationForm
 
 
@@ -39,10 +41,14 @@ def recommend_form(request):
             if request.POST.get("rank") == "1":
                 books = (cache.get("readio:discovery") or {}).get("books")
                 if books:
+                    books = [b for b in books if not re.search(
+                        "소설 쓰는 법|작법|수험서|모의고사|기출문제", b["title"])]
+                if books:
                     try:
                         response = httpx.post(
                             "http://127.0.0.1:8081/api/v1/recommend",
-                            json={"text": saved.request_text, "books": books},
+                            json={"text": saved.request_text, "books": books,
+                                  **preferences(request.user)},
                             timeout=2, trust_env=False)
                         response.raise_for_status()
                         ranking = response.json()
@@ -52,7 +58,7 @@ def recommend_form(request):
                                                  if b["isbn"].split()[-1] == first["isbn"])
                             saved.score = first["score"]
                             saved.reason = " · ".join(first["tags"])
-                            saved.model_used = "cosine-v1"
+                            saved.model_used = "personal-v2" if saved.user_id else "cosine-v1"
                     except (httpx.HTTPError, ValueError, TypeError, KeyError, StopIteration):
                         ranking = None
             saved.save()

@@ -373,7 +373,10 @@ async function requestBook(value) {
     }
     if (!response.ok) throw new Error('request failed')
     const data = await response.json()
-    if (field.isConnected) recommend(data.request_text,false,data.ranking)
+    if (field.isConnected) {
+      recommend(data.request_text,false,data.ranking)
+      if (!data.ranking) toast('지금은 개인화 없이 기본 추천을 보여드려요.')
+    }
   } catch {
     if (field.isConnected) toast('저장에 실패했어요. 서버 연결을 확인해 주세요.')
   } finally {
@@ -472,7 +475,7 @@ let el=e.target.closest('[data-act]');if(!el){if(e.target===modal)modal.close();
 let {act,id}=el.dataset,i=Number(id)
 if(nav.some(n=>n[0]===act)){query=selected='';view(act);return}
 switch(act){
-case 'help':form('추천 방식','<p class="story">외부 AI를 호출하지 않고 현재 불러온 책장에서 기분·장르·작가·제목을 비교해요. “소설 말고 에세이”처럼 빼고 싶은 장르도 적어 보세요. 추천 기준이 없으면 다른 책을 안내해요. 카카오 검색어로 묶은 테마는 실제 분류와 다를 수 있어요. 녹음된 추천은 홈 하단 여섯 권에서 들을 수 있어요.</p>');break
+case 'help':form('추천 방식','<p class="story">외부 AI를 호출하지 않고 현재 불러온 책장에서 기분·장르·작가·제목을 비교해요. “소설 말고 에세이”처럼 빼고 싶은 장르도 적어 보세요. 로그인하면 서재의 작가·장르·기분과 최근 요청 10개를 참고해요. 담아 둔 책은 같은 조건에서 뒤로 보내요. 추천 기준이 없으면 다른 책을 안내해요. 카카오 검색어로 묶은 테마는 실제 분류와 다를 수 있어요. 녹음된 추천은 홈 하단 여섯 권에서 들을 수 있어요.</p>');break
 case 'profile':if(reader){location.href='/account/';break}form('닉네임 설정',`${document.body.dataset.inputUrl?.startsWith('/')?'<a class="btn" href="/account/">로그인 · 회원가입</a>':''}<form id="name"><input class="query" required maxlength="10" aria-label="닉네임" value="${esc(nameText)}"><p class="sub">닉네임과 서재는 이 브라우저에 저장됩니다.</p><button class="btn">저장하기</button></form>`);break
 case 'book-detail':remoteDetail(catalogue[i]);break
 case 'shelf-detail':remoteDetail(remoteShelf[i]);break
