@@ -347,7 +347,7 @@ async function requestBook(value) {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers: {'Accept':'application/json','X-CSRFToken':document.body.dataset.csrf},
-      body: new URLSearchParams({request_text:text})
+      body: new URLSearchParams({request_text:text,rank:'1'})
     })
     if (!field.isConnected) return
     if (response.status === 400) {
@@ -358,7 +358,8 @@ async function requestBook(value) {
     }
     if (!response.ok) throw new Error('request failed')
     const data = await response.json()
-    if (field.isConnected) recommend(data.request_text)
+    await initialDiscovery
+    if (field.isConnected) recommend(data.request_text,false,data.ranking)
   } catch {
     if (field.isConnected) toast('저장에 실패했어요. 서버 연결을 확인해 주세요.')
   } finally {
@@ -415,10 +416,14 @@ function localPicks(value) {
 }
 
 let recommendations = []
-function recommend(s, more=false) {
+function recommend(s, more=false, ranking) {
   query = s.trim()
   if(!query) return $('#prompt').focus()
-  if (!more) recommendations = localPicks(query)
+  if (!more) {
+    const ids = new Map(collection.map((b,i)=>[identity(b),books.length+i]))
+    const ranked = ranking?.filter(p=>ids.has(p.isbn)).map(p=>({...p,id:ids.get(p.isbn),server:true}))
+    recommendations = ranked && (ranked.length || !ranking.length) ? ranked : localPicks(query)
+  }
   const offset = more ? recommendations.findIndex(p=>p.id===result)+1 : 0
   const pick = recommendations.length ? recommendations[offset % recommendations.length] : null
   result = pick?.id ?? 0
@@ -429,7 +434,7 @@ function recommend(s, more=false) {
     panel.innerHTML = '<div><h2>조건에 맞는 책이 없어요.</h2><p>제외할 조건을 줄이거나 다른 기분을 골라 보세요.</p></div>'
   } else {
     panel.querySelector('em').textContent = pick.score
-      ? '추천 기준 · '+pick.tags.join(' · ')
+      ? (pick.server ? '적합도 '+pick.score+'점 · ' : '추천 기준 · ')+pick.tags.join(' · ')
       : recommendations[0].score ? '다른 취향도 만나 보세요 · '+selected : '일치하는 키워드가 없어 다른 책을 소개해요.'
     const moreButton = panel.querySelector('[data-act="more"]')
     if(recommendations.length < 2) moreButton.remove()
@@ -483,4 +488,4 @@ document.addEventListener('input',e=>{if(e.target.id==='prompt')e.target.setCust
 for(let event of ['loadedmetadata','timeupdate','pause','play','ended'])audio.addEventListener(event,sync)
 all('[data-icon]').forEach(e=>e.innerHTML=icon(e.dataset.icon))
 view('home')
-loadCollection()
+const initialDiscovery=loadCollection()
