@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>리디오 · 입력 검증</title>
+<body>
+<main>
+<a href="{% url 'recommend:home' %}">리디오로 돌아가기</a>
+<h1>추천 요청 입력 검증</h1>
+<form method="post" action="{% url 'recommend:input' %}">
+{% csrf_token %}
+{{ form.as_p }}
+<button>입력 저장</button>
+</form>
+{% if saved %}<p role="status">저장한 내용 · {{ saved.request_text }}</p>{% endif %}
+</main>
+</body>
+</html>

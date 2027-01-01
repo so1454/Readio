@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>리디오 · 오늘 밤, 한 권의 책</title>
+    <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body
+    data-discover-url="{% url 'recommend:discover' %}" data-book-url="{% url 'recommend:books' %}" data-input-url="{% url 'recommend:input' %}"
+    data-csrf="{{ csrf_token }}"
+  >
+    <header>
+      <div class="wrap top">
+        <button class="brand" data-act="home" aria-label="리디오 홈">
+          <img src="assets/readio-walk.svg" alt="리디오" />
+        </button>
+        <nav></nav>
+        <div class="tools">
+          <button
+            data-act="search"
+            aria-label="도서 검색"
+            class="circle"
+            data-icon="search"
+          ></button
+          ><button data-act="profile" aria-label="프로필 설정" class="avatar">
+            <span>소</span>
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="wrap" id="main"></main>
+    <div id="mini"></div>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <audio id="audio" preload="metadata"></audio>
+    <script src="app.js"></script>
+  </body>
+</html>
